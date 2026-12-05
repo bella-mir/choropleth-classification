@@ -1,0 +1,266 @@
+{
+  "meta": {
+    "lang": "en",
+    "name": "English",
+    "ready": true
+  },
+  "ui": {
+    "pageTitle": "Classifying choropleth maps",
+    "indicator": "Indicator",
+    "method": "Method",
+    "classes": "Classes",
+    "interval": "Interval",
+    "regions": "regions",
+    "noData": "No data",
+    "distribution": "Distribution",
+    "logScale": "log",
+    "statN": "Regions",
+    "statMean": "Mean",
+    "statMedian": "Median",
+    "statSd": "Std. deviation",
+    "statSkew": "Skewness",
+    "statGvf": "GVF",
+    "gvfHint": "Goodness of variance fit: 1 − (variance within classes ÷ total variance). Closer to 1 means more homogeneous classes.",
+    "useWhen": "Good for",
+    "watchOut": "Watch out",
+    "sources": "Sources",
+    "compareTitle": "Choosing a method",
+    "compareLead": "No method is right in general. The choice depends on the shape of the distribution and on the question the map answers.",
+    "colMethod": "Method",
+    "colDistribution": "Suits distributions",
+    "colQuestion": "Answers the question",
+    "classesTitle": "How many classes?",
+    "referencesTitle": "References",
+    "langPending": "This translation is in progress. Missing text is shown in English.",
+    "insetsLabel": "Outermost regions (not to scale)",
+    "scheme": "Colour scheme",
+    "sequential": "Sequential",
+    "diverging": "Diverging",
+    "sdForcesDiverging": "Standard deviation classes are read as below and above the mean, so they always use a diverging scheme.",
+    "midpointLabel": "Midpoint: {m}",
+    "limits": "Class limits",
+    "limitsHint": "Type limits separated by commas, using a dot for decimals. Limits outside the data range are ignored.",
+    "reset": "Reset",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Show whole map",
+    "schemeTitle": "Sequential or diverging?",
+    "compare": "Compare",
+    "compareHint": "Show a second map with another method next to this one",
+    "classesN": {
+      "one": "{n} class",
+      "other": "{n} classes"
+    },
+    "ignoredLimits": "Ignored, outside the data range ({min} – {max}): {list}",
+    "histEditHint": "Drag a limit to move it; double-click to add or remove one.",
+    "recommended": "Recommended for this indicator",
+    "compareClose": "Close comparison",
+    "updated": "updated {d}",
+    "projNote": "Lambert azimuthal equal-area (EPSG:3035). NUTS 2024 boundaries © EuroGeographics.",
+    "language": "Language",
+    "settings": "Map settings",
+    "mapLabel": "Choropleth map of Europe by region",
+    "histLabel": "Histogram of the values with the class limits",
+    "fallbackYear": "Value for {y}",
+    "data": "Data"
+  },
+  "indicators": {
+    "density": {
+      "short": "Population density",
+      "name": "Population density",
+      "unit": "inhabitants per km²",
+      "unitShort": "per km²",
+      "period": "2024 · NUTS 3"
+    },
+    "growth": {
+      "short": "Population change",
+      "name": "Population change",
+      "unit": "per 1 000 inhabitants",
+      "unitShort": "‰",
+      "period": "2024 · NUTS 3"
+    },
+    "migration": {
+      "short": "Net migration",
+      "name": "Net migration",
+      "unit": "per 1 000 inhabitants",
+      "unitShort": "‰",
+      "period": "2024 · NUTS 3"
+    },
+    "age65": {
+      "short": "Population 65+",
+      "name": "Share of population aged 65 and over",
+      "unit": "% of total population",
+      "unitShort": "%",
+      "period": "1 January 2025 · NUTS 3"
+    },
+    "unemployment": {
+      "short": "Unemployment",
+      "name": "Unemployment rate",
+      "unit": "% of labour force aged 15–74",
+      "unitShort": "%",
+      "period": "2025 · NUTS 2"
+    },
+    "gdp": {
+      "short": "GDP per capita",
+      "name": "GDP per inhabitant in purchasing power standards",
+      "unit": "% of EU-27 average (EU = 100)",
+      "unitShort": "% EU",
+      "period": "2023 · NUTS 3"
+    }
+  },
+  "methods": {
+    "equal": {
+      "short": "Equal interval",
+      "name": "Equal interval",
+      "how": [
+        "The range (max − min) is split into classes of equal width. Only the two extremes matter."
+      ],
+      "when": [
+        "Evenly spread data in familiar units.",
+        "Several maps on one fixed scale."
+      ],
+      "caution": [
+        "Skewed data: most regions end up in one class.",
+        "One outlier shifts every limit."
+      ],
+      "refs": [
+        "slocum",
+        "dent",
+        "kraak",
+        "esri"
+      ]
+    },
+    "quantile": {
+      "short": "Quantile",
+      "name": "Quantile (equal count)",
+      "how": [
+        "Every class gets the same number of regions."
+      ],
+      "when": [
+        "Ranking: “the top fifth of regions”.",
+        "Skewed or ordinal data; map series (Brewer & Pickle 2002)."
+      ],
+      "caution": [
+        "Similar values can fall into different classes, very different ones into the same class.",
+        "Show the real limits in the legend."
+      ],
+      "refs": [
+        "brewerPickle",
+        "slocum",
+        "kraak",
+        "esri"
+      ]
+    },
+    "jenks": {
+      "short": "Natural breaks",
+      "name": "Natural breaks (Jenks)",
+      "how": [
+        "Limits are placed so that the variance within classes is as small as possible (Jenks 1967). GVF (0–1) measures the fit. Here the breaks are computed exactly, not approximated."
+      ],
+      "when": [
+        "Uneven data with clusters and gaps.",
+        "A single map without external thresholds."
+      ],
+      "caution": [
+        "Limits fit one dataset only, so maps are not comparable.",
+        "Limits come out as awkward numbers: round them for the legend. Outliers may get classes of their own."
+      ],
+      "refs": [
+        "jenks1967",
+        "jenksCaspall",
+        "slocum",
+        "wangSong",
+        "esri"
+      ]
+    },
+    "stddev": {
+      "short": "Standard deviation",
+      "name": "Standard deviation",
+      "how": [
+        "Classes by distance from the mean, in σ. The outer classes are open-ended; colours diverge at the mean."
+      ],
+      "when": [
+        "Roughly normal, symmetric data.",
+        "Messages like “above or below average, and by how much”."
+      ],
+      "caution": [
+        "Skewed data leave classes on one side empty.",
+        "The mean is taken over regions, not people: a small region counts as much as a large one."
+      ],
+      "refs": [
+        "slocum",
+        "dent",
+        "evans",
+        "esri"
+      ]
+    },
+    "manual": {
+      "short": "Manual",
+      "name": "Manual (defined) limits",
+      "how": [
+        "You set the limits: policy thresholds, a meaningful 0 or 100, round numbers. Type them in or drag them in the histogram."
+      ],
+      "when": [
+        "Meaningful thresholds.",
+        "The same limits across maps and years."
+      ],
+      "caution": [
+        "Moving limits can create or hide almost any pattern (Monmonier 2018).",
+        "Say why the limits were chosen."
+      ],
+      "refs": [
+        "slocum",
+        "monmonier",
+        "evans",
+        "cohesion"
+      ]
+    }
+  },
+  "compare": {
+    "equal": [
+      "Uniform; familiar units",
+      "How large is the value?"
+    ],
+    "quantile": [
+      "Any, including skewed and ordinal",
+      "Where does a region rank?"
+    ],
+    "jenks": [
+      "Clustered, with gaps",
+      "Which regions belong together?"
+    ],
+    "stddev": [
+      "Normal (symmetric)",
+      "How far from the average?"
+    ],
+    "manual": [
+      "Any, when external thresholds exist",
+      "Is the value above or below a threshold?"
+    ]
+  },
+  "guide": {
+    "classes": [
+      "3–7 classes are usually enough: readers tell apart only a few colour steps (Slocum et al. 2022).",
+      "Use fewer for small maps and projectors. With skewed data, extra equal-interval classes mostly stay empty."
+    ],
+    "scheme": [
+      "Sequential schemes show low to high: density, age, unemployment.",
+      "Diverging schemes use two hues around a meaningful midpoint: 0 for change, 100 for GDP, the mean for σ classes (Brewer 1994)."
+    ]
+  },
+  "refs": {
+    "slocum": "Slocum, T. A., McMaster, R. B., Kessler, F. C., & Howard, H. H. (2022). Thematic Cartography and Geovisualization (4th ed.). CRC Press. Chapter on data classification.",
+    "dent": "Dent, B. D., Torguson, J. S., & Hodler, T. W. (2009). Cartography: Thematic Map Design (6th ed.). McGraw-Hill.",
+    "brewerPickle": "Brewer, C. A., & Pickle, L. (2002). Evaluation of methods for classifying epidemiological data on choropleth maps in series. Annals of the Association of American Geographers, 92(4), 662–681.",
+    "jenks1967": "Jenks, G. F. (1967). The data model concept in statistical mapping. International Yearbook of Cartography, 7, 186–190.",
+    "jenksCaspall": "Jenks, G. F., & Caspall, F. C. (1971). Error on choroplethic maps: definition, measurement, reduction. Annals of the Association of American Geographers, 61(2), 217–244.",
+    "evans": "Evans, I. S. (1977). The selection of class intervals. Transactions of the Institute of British Geographers, 2(1), 98–124.",
+    "wangSong": "Wang, H., & Song, M. (2011). Ckmeans.1d.dp: optimal k-means clustering in one dimension by dynamic programming. The R Journal, 3(2), 29–33.",
+    "kraak": "Kraak, M.-J., Roth, R. E., Ricker, B., Kagawa, A., & Le Sourd, G. (2020). Mapping for a Sustainable World. United Nations / International Cartographic Association.",
+    "esri": "Esri. Data classification methods. ArcGIS Pro documentation. pro.arcgis.com",
+    "brewer1994": "Brewer, C. A. (1994). Color use guidelines for mapping and visualization. In A. M. MacEachren & D. R. F. Taylor (Eds.), Visualization in Modern Cartography (pp. 123–147). Pergamon.",
+    "harrowerBrewer": "Harrower, M., & Brewer, C. A. (2003). ColorBrewer.org: an online tool for selecting colour schemes for maps. The Cartographic Journal, 40(1), 27–37.",
+    "monmonier": "Monmonier, M. (2018). How to Lie with Maps (3rd ed.). University of Chicago Press.",
+    "cohesion": "Regulation (EU) 2021/1060 (Common Provisions Regulation), Article 108: categories of regions for the 2021–2027 cohesion policy."
+  }
+}

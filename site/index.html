@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Classifying choropleth maps</title>
+  <meta name="description" content="Interactive explainer of choropleth classification methods with Eurostat regional statistics (NUTS 2024).">
+  <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css?v=20261205232212">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='9' width='4' height='6' fill='%23d3d4ea'/%3E%3Crect x='6' y='5' width='4' height='10' fill='%235674a8'/%3E%3Crect x='11' y='1' width='4' height='14' fill='%23172542'/%3E%3C/svg%3E">
+  <script type="module" src="assets/app.js?v=20261205232212"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <h1 data-i18n="ui.pageTitle"></h1>
+      </div>
+      <label class="lang-pick"><span class="visually-hidden" data-i18n="ui.language"></span><select id="lang"></select></label>
+    </div>
+    <div class="wrap">
+      <p class="lang-note" id="lang-note" hidden data-i18n="ui.langPending"></p>
+    </div>
+  </header>
+
+  <section class="controls wrap" data-i18n-label="ui.settings">
+    <div class="ctl ctl-method">
+      <span class="ctl-label" data-i18n="ui.method"></span>
+      <div class="segmented" id="method-buttons"></div>
+      <label class="method-pick phone-only"><span class="visually-hidden" data-i18n="ui.method"></span><select id="method-select"></select></label>
+      <button type="button" class="link-toggle" id="compare-toggle" aria-pressed="false" data-i18n-title="ui.compareHint"><span class="ico" aria-hidden="true">+</span> <span class="txt" data-i18n="ui.compare"></span></button>
+    </div>
+    <div class="ctl-row">
+      <div class="ctl-group" id="class-controls"></div>
+      <div class="ctl ctl-scheme">
+        <span class="ctl-label" data-i18n="ui.scheme"></span>
+        <div class="sw-pick" id="scheme-swatches" role="group" data-i18n-label="ui.scheme"></div>
+      </div>
+      <p class="scheme-note" id="scheme-note"></p>
+    </div>
+  </section>
+
+  <main class="wrap grid">
+    <section class="card map-card">
+      <!-- comparison only: what is shown in both maps (indicator, scale, data statistics) -->
+      <div class="compare-head">
+        <div class="ch-ind"></div>
+        <div class="ch-stats"></div>
+      </div>
+      <div class="maps">
+      <div class="panel" data-panel="0">
+        <div class="panel-head"></div>
+        <div class="map-area">
+          <svg class="map" role="img" data-i18n-label="ui.mapLabel" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="zoom">
+            <button type="button" id="zoom-in" data-i18n-aria="ui.zoomIn">+</button>
+            <button type="button" id="zoom-out" data-i18n-aria="ui.zoomOut">−</button>
+            <button type="button" id="zoom-reset" data-i18n-aria="ui.zoomReset">⤢</button>
+          </div>
+          <div class="map-foot"><div class="scalebar"><i></i><span></span></div><p class="map-note"></p></div>
+        </div>
+        <div class="panel-legend">
+          <div class="pl-head"></div>
+          <ol class="legend"></ol>
+        </div>
+        <details class="insets-wrap">
+          <summary class="insets-label" data-i18n="ui.insetsLabel"></summary>
+          <div class="insets"></div>
+        </details>
+        <p class="phone-src"></p>
+        <div class="panel-extra">
+          <div class="panel-dist"><div class="mini-row"><h3 class="mini-h" data-i18n="ui.distribution"></h3><label class="check"><input type="checkbox" class="log-cb"> <span data-i18n="ui.logScale"></span></label></div></div>
+          <div class="panel-method method-card"></div>
+        </div>
+      </div>
+      <div class="panel" data-panel="1" hidden>
+        <div class="panel-head"></div>
+        <div class="map-area">
+          <svg class="map" role="img" data-i18n-label="ui.mapLabel" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="map-foot"><div class="scalebar"><i></i><span></span></div><p class="map-note"></p></div>
+        </div>
+        <div class="panel-legend">
+          <div class="pl-head"></div>
+          <ol class="legend"></ol>
+        </div>
+        <details class="insets-wrap">
+          <summary class="insets-label" data-i18n="ui.insetsLabel"></summary>
+          <div class="insets"></div>
+        </details>
+        <div class="panel-extra">
+          <div class="panel-dist"><div class="mini-row"><h3 class="mini-h" data-i18n="ui.distribution"></h3><label class="check"><input type="checkbox" class="log-cb"> <span data-i18n="ui.logScale"></span></label></div><svg class="hist hist-static" role="img" data-i18n-label="ui.histLabel"></svg></div>
+          <div class="panel-method method-card"></div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card" id="legend-card">
+        <div id="ind-block">
+          <label class="ind-pick">
+            <span class="visually-hidden" data-i18n="ui.indicator"></span>
+            <select id="ind-select"></select>
+          </label>
+          <p class="muted small legend-unit" id="legend-unit"></p>
+        </div>
+        <ol id="legend" class="legend"></ol>
+      </section>
+
+      <section class="card" id="dist-card">
+        <div class="card-head">
+          <h3 data-i18n="ui.distribution"></h3>
+          <label class="check"><input type="checkbox" id="log-toggle"> <span data-i18n="ui.logScale"></span></label>
+        </div>
+        <svg id="hist" class="hist" role="img" data-i18n-label="ui.histLabel"></svg>
+        <dl id="stats" class="stats"></dl>
+      </section>
+
+      <section class="card method-card">
+        <h2 id="method-name"></h2>
+        <div id="m-how"></div>
+        <h3 data-i18n="ui.useWhen"></h3>
+        <div id="m-when"></div>
+        <h3 data-i18n="ui.watchOut"></h3>
+        <div id="m-caution"></div>
+        <details class="refs-mini">
+          <summary data-i18n="ui.sources"></summary>
+          <ul id="m-refs"></ul>
+        </details>
+      </section>
+    </aside>
+  </main>
+
+  <div class="class-strip" aria-hidden="true"></div>
+  <div class="guide">
+
+  <section class="wrap">
+    <article class="card">
+      <h2 data-i18n="ui.compareTitle"></h2>
+      <p data-i18n="ui.compareLead"></p>
+      <div class="table-scroll">
+        <table id="compare">
+          <thead><tr>
+            <th data-i18n="ui.colMethod"></th><th data-i18n="ui.colDistribution"></th><th data-i18n="ui.colQuestion"></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+
+  <section class="wrap grid2">
+    <article class="card">
+      <h2 data-i18n="ui.classesTitle"></h2>
+      <div id="guide-classes"></div>
+    </article>
+    <article class="card">
+      <h2 data-i18n="ui.schemeTitle"></h2>
+      <div id="guide-scheme"></div>
+    </article>
+  </section>
+
+  <section class="wrap">
+    <details class="card refs-all">
+      <summary><h2 data-i18n="ui.referencesTitle"></h2></summary>
+      <ol id="refs" class="refs"></ol>
+    </details>
+  </section>
+
+  <div class="class-strip end" aria-hidden="true"></div>
+  <footer class="wrap foot">
+    <p><a href="https://bella-mir.com/" target="_blank" rel="noopener">Bella Mironova</a>, 2026</p>
+  </footer>
+  </div>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+</body>
+</html>
