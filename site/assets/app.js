@@ -1,5 +1,5 @@
-import * as C from "./classify.js?v=20261206110500";
-import { sequential, diverging } from "./colors.js?v=20261206110500";
+import * as C from "./classify.js?v=20261206214000";
+import { sequential, diverging, paletteIds } from "./colors.js?v=20261206214000";
 
 // ---------- configuration (not translated) ----------
 const LANGS = ["en", "de", "ru"];
@@ -24,7 +24,7 @@ function applyRec() {
   S.method = r.m; S.k = r.k ?? 5; S.scheme = r.scheme ?? null;
 }
 // bump when files change, so browsers never show stale translations or data
-const VERSION = "20261206110500";
+const VERSION = "20261206214000";
 const EUROSTAT = (code) => `https://ec.europa.eu/eurostat/databrowser/view/${code}/default/table`;
 
 // ---------- state ----------
@@ -33,6 +33,7 @@ const S = {
   country: null,
   cmp: null,    // method of the second map, null = no comparison
   scheme: null, // null = indicator default
+  palettes: { seq: null, div: null },
   manual: {},   // per indicator: array of limits
   log: null,    // null = indicator default
   touched: false, // the reader chose a method or classes: stop switching to each indicator's recommended view
@@ -42,7 +43,7 @@ let T = {};     // merged translations
 let EN = {};
 let GEO, DATA;
 let CURS = [];  // computed state per visible map: [A] or [A, B]
-let countryMenuOpen = false, countryQuery = "";
+let countryMenuOpen = false, countryQuery = "", paletteMenuOpen = false, paletteMenuScheme = null, paletteMenuFocusId = null;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, attrs = {}, ...kids) => {
@@ -118,6 +119,10 @@ function readHash() {
   const k = +p.get("k"); if (k >= 3 && k <= 9) S.k = k;
   if (p.get("sd") === "0.5") S.sdStep = 0.5;
   if (["seq", "div"].includes(p.get("scheme"))) S.scheme = p.get("scheme");
+  for (const scheme of ["seq", "div"]) {
+    const palette = p.get(`p${scheme}`);
+    if (paletteIds[scheme].includes(palette)) S.palettes[scheme] = palette;
+  }
   if (IND[S.ind].lockDiverging) S.scheme = null;
   if (/^[A-Z]{2}$/.test(p.get("country") || "")) S.country = p.get("country");
   if (p.get("log") != null) S.log = p.get("log") === "1";
@@ -139,6 +144,7 @@ function writeHash() {
   if (ms.includes("stddev")) p.set("sd", S.sdStep);
   if (ms.some((m) => K_METHODS.includes(m))) p.set("k", S.k);
   if (S.scheme) p.set("scheme", S.scheme);
+  for (const scheme of ["seq", "div"]) if (S.palettes[scheme]) p.set(`p${scheme}`, S.palettes[scheme]);
   if (S.log != null) p.set("log", S.log ? 1 : 0);
   if (ms.includes("manual") && S.manual[S.ind]) p.set("lim", S.manual[S.ind].join("_"));
   history.replaceState(null, "", "#" + p.toString());
@@ -165,7 +171,9 @@ function compute(method) {
   if (cfg.lockDiverging) scheme = "div";
   if (scheme === "div" && cfg.midpoint == null && method !== "stddev") scheme = "seq";
   const mid = method === "stddev" ? st.mean : cfg.midpoint;
-  const colors = scheme === "seq" ? sequential(classes.length) : diverging(classes, mid);
+  const colors = scheme === "seq"
+    ? sequential(classes.length, S.palettes.seq || "blue")
+    : diverging(classes, mid, S.palettes.div || "plumOrange");
   const counts = classes.map(() => 0);
   const cls = {};
   for (const [id, v] of allEntries) cls[id] = C.classOf(v, classes);
@@ -236,6 +244,7 @@ function buildMaps() {
       if (menu) menu.hidden = true;
       if (button) button.setAttribute("aria-expanded", "false");
     }
+    if (!e.target.closest?.(".scheme-choice") && !e.target.closest?.(".palette-picker")) closePaletteMenus();
     if (!e.target.closest?.(".panel")) { pinned = null; hideTip(); }
   });
   document.addEventListener("keydown", (e) => {
@@ -248,6 +257,9 @@ function buildMaps() {
         button.setAttribute("aria-expanded", "false");
         if (countryUiWasOpen) button.focus();
       }
+      const paletteWasOpen = paletteMenuOpen, paletteFocusId = paletteMenuFocusId;
+      closePaletteMenus();
+      if (paletteWasOpen) document.getElementById(paletteFocusId)?.focus();
       pinned = null; hideTip();
     }
   });
@@ -284,6 +296,7 @@ function countryName(code) {
 function renderCountryTool() {
   const open = $("#country-open"), clear = $("#country-clear"), menu = $("#country-menu");
   const options = $("#country-options"), search = $("#country-search");
+  open.classList.toggle("country-unselected", !S.country);
   open.setAttribute("aria-expanded", String(countryMenuOpen));
   open.title = t("ui.chooseCountry");
   open.setAttribute("aria-label", S.country ? `${t("ui.chooseCountry")}: ${countryName(S.country)}` : t("ui.chooseCountry"));
@@ -535,6 +548,50 @@ function segmented(container, items, active, onPick, labelOf) {
 }
 const ctlBlock = (label, cls, ...kids) => el("div", { class: `ctl ${cls}` }, el("span", { class: "ctl-label", text: label }), ...kids);
 
+function closePaletteMenus() {
+  paletteMenuOpen = false;
+  paletteMenuScheme = null;
+  ["#palette-menu", "#palette-menu-seq", "#palette-menu-div"].forEach((selector) => { const menu = $(selector); if (menu) menu.hidden = true; });
+  ["#palette-toggle", "#palette-toggle-seq", "#palette-toggle-div"].forEach((selector) => { const button = $(selector); if (button) button.setAttribute("aria-expanded", "false"); });
+}
+
+function togglePaletteMenu(scheme, focusId, menu, button) {
+  const wasOpen = paletteMenuOpen && paletteMenuScheme === scheme && !menu.hidden;
+  closePaletteMenus();
+  if (!wasOpen) {
+    paletteMenuOpen = true;
+    paletteMenuScheme = scheme;
+    paletteMenuFocusId = focusId;
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+  }
+}
+
+function paletteOptions(scheme, current) {
+  const five = [0, 1, 2, 3, 4].map((i) => ({ lo: i, hi: i + 1 }));
+  const colors = (id) => scheme === "seq" ? sequential(5, id) : diverging(five, 2.5, id);
+  const swatch = (id) => el("span", { class: "palette-ramp", "aria-hidden": "true" }, colors(id).map((c) => el("i", { style: `background:${c}` })));
+  return paletteIds[scheme].map((id) => el("button", {
+    type: "button", class: "palette-option", role: "option", "aria-selected": id === current ? "true" : "false",
+    onclick: () => { S.palettes[scheme] = id; closePaletteMenus(); update(); },
+  }, el("span", { text: t(`ui.paletteNames.${id}`) }), swatch(id)));
+}
+
+function renderPalettePicker(scheme, disabled = false) {
+  const menu = $("#palette-menu"), toggle = $("#palette-toggle");
+  const five = [0, 1, 2, 3, 4].map((i) => ({ lo: i, hi: i + 1 }));
+  const colors = (id) => scheme === "seq" ? sequential(5, id) : diverging(five, 2.5, id);
+  const defaultId = scheme === "seq" ? "blue" : "plumOrange";
+  const current = S.palettes[scheme] || defaultId;
+  $("#palette-current").replaceChildren(...colors(current).map((c) => el("i", { style: `background:${c}` })));
+  toggle.setAttribute("aria-label", `${t("ui.palette")}: ${t(`ui.paletteNames.${current}`)}`);
+  toggle.disabled = disabled;
+  toggle.setAttribute("aria-expanded", String(paletteMenuOpen && paletteMenuScheme === scheme));
+  menu.hidden = !(paletteMenuOpen && paletteMenuScheme === scheme);
+  menu.replaceChildren(...paletteOptions(scheme, current));
+  toggle.onclick = () => togglePaletteMenu(scheme, "palette-toggle", menu, toggle);
+}
+
 function renderControls(cur) {
   renderCountryTool();
 
@@ -578,13 +635,25 @@ function renderControls(cur) {
   const free = CURS.filter((c) => c.method !== "stddev");
   const shown = free[0]?.scheme ?? "div";
   const off = { seq: !free.length || cur.cfg.lockDiverging, div: free.length > 0 && cur.cfg.midpoint == null };
+  const availableSchemes = ["seq", "div"].filter((scheme) => !off[scheme]);
+  const schemeControl = $(".ctl-scheme");
+  schemeControl.classList.toggle("single-scheme", availableSchemes.length === 1);
   const five = [0, 1, 2, 3, 4].map((i) => ({ lo: i, hi: i + 1 }));
-  const strips = { seq: sequential(5), div: diverging(five, 2.5) };
+  const strips = { seq: sequential(5, S.palettes.seq || "blue"), div: diverging(five, 2.5, S.palettes.div || "plumOrange") };
   $("#scheme-swatches").replaceChildren(...["seq", "div"].map((v) => {
     const name = t(v === "seq" ? "ui.sequential" : "ui.diverging");
-    return el("button", { type: "button", class: "sw-btn", title: name, "aria-label": name, "aria-pressed": v === shown ? "true" : "false",
-      disabled: off[v], onclick: () => { if (v !== shown) { S.scheme = v; update(); } } }, strips[v].map((c) => el("i", { style: `background:${c}` })));
+    const choice = el("div", { class: "scheme-choice" });
+    choice.append(el("button", { type: "button", class: "sw-btn", title: name, "aria-label": name, "aria-pressed": v === shown ? "true" : "false",
+      disabled: off[v], onclick: () => { if (v !== shown) { S.scheme = v; update(); } } }, strips[v].map((c) => el("i", { style: `background:${c}` }))));
+    const toggle = el("button", { type: "button", class: "scheme-palette-toggle", id: `palette-toggle-${v}`, disabled: off[v], "aria-expanded": String(paletteMenuOpen && paletteMenuScheme === v), "aria-controls": `palette-menu-${v}`, "aria-label": `${t("ui.palette")}: ${name}` }, "⌄");
+    const menu = el("div", { class: "palette-menu scheme-palette-menu", id: `palette-menu-${v}`, role: "listbox", hidden: !(paletteMenuOpen && paletteMenuScheme === v) });
+    menu.replaceChildren(...paletteOptions(v, S.palettes[v] || (v === "seq" ? "blue" : "plumOrange")));
+    toggle.onclick = () => togglePaletteMenu(v, `palette-toggle-${v}`, menu, toggle);
+    choice.append(toggle, menu);
+    return choice;
   }));
+  const paletteScheme = availableSchemes.length === 1 ? availableSchemes[0] : shown;
+  renderPalettePicker(paletteScheme, off[paletteScheme]);
   $("#scheme-note").textContent = S.method !== "stddev" && cur.scheme === "div" && cur.mid !== 0
     ? t("ui.midpointLabel", { m: `${num(cur.mid, dec(cur))} ${t(`indicators.${S.ind}.unitShort`)}` }) : "";
 
@@ -1029,7 +1098,7 @@ async function init() {
   renderStatic();
   update();
   if (S.country) focusCountry(S.country);
-  PHONE.addEventListener("change", update);
+PHONE.addEventListener("change", () => { closePaletteMenus(); update(); });
   new ResizeObserver(updateScale).observe($(".maps"));
   document.body.classList.add("ready");
 }

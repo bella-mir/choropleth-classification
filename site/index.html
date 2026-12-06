@@ -6,9 +6,9 @@
   <title>Classifying choropleth maps</title>
   <meta name="description" content="Interactive explainer of choropleth classification methods with Eurostat regional statistics (NUTS 2024).">
   <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/style.css?v=20261206110500">
+  <link rel="stylesheet" href="assets/style.css?v=20261206214000">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='9' width='4' height='6' fill='%23d3d4ea'/%3E%3Crect x='6' y='5' width='4' height='10' fill='%235674a8'/%3E%3Crect x='11' y='1' width='4' height='14' fill='%23172542'/%3E%3C/svg%3E">
-  <script type="module" src="assets/app.js?v=20261206110500"></script>
+  <script type="module" src="assets/app.js?v=20261206214000"></script>
 </head>
 <body>
   <header class="top">
@@ -35,6 +35,15 @@
       <div class="ctl ctl-scheme">
         <span class="ctl-label" data-i18n="ui.scheme"></span>
         <div class="sw-pick" id="scheme-swatches" role="group" data-i18n-label="ui.scheme"></div>
+        <div class="palette-mobile">
+          <span class="ctl-label palette-label" data-i18n="ui.palette"></span>
+          <div class="palette-picker">
+            <button type="button" class="palette-trigger" id="palette-toggle" aria-expanded="false" aria-controls="palette-menu" data-i18n-aria="ui.palette">
+              <span class="palette-ramp" id="palette-current" aria-hidden="true"></span><span class="palette-caret" aria-hidden="true">⌄</span>
+            </button>
+            <div class="palette-menu" id="palette-menu" role="listbox" hidden></div>
+          </div>
+        </div>
       </div>
       <p class="scheme-note" id="scheme-note"></p>
     </div>

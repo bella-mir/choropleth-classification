@@ -1,11 +1,40 @@
-// Colour schemes, interpolated in OKLab so lightness steps are even.
-// Sequential: pale lavender -> dusty blue -> deep ink blue, light -> dark.
-// Diverging: plum (below the midpoint) and terracotta (above), meeting in a warm off-white.
-
-// lightness drops steadily, so neighbouring classes stay easy to tell apart
-const SEQ = ["#e2dfef", "#d3d4ea", "#aab5d8", "#7d95c2", "#5674a8", "#3b5688", "#283c66", "#172542"];
-const DIV_LOW = ["#dcd5e7", "#b2a4cc", "#8672ab", "#5d4b8a", "#3a2c62"];  // plum, near -> far
-const DIV_HIGH = ["#f1d8c2", "#e2ac85", "#cb7d52", "#a6572f", "#723618"];  // terracotta
+// Colour ramps are interpolated in OKLab so lightness steps stay even.
+const SEQ = {
+  blue: ["#e2dfef", "#d3d4ea", "#aab5d8", "#7d95c2", "#5674a8", "#3b5688", "#283c66", "#172542"],
+  teal: ["#e3f2ef", "#c1e0d9", "#91c8bb", "#5caa9c", "#33877f", "#1c6766", "#134b52", "#0b343f"],
+  amber: ["#fbf2d5", "#f5dc9b", "#ecc16c", "#dd9b4e", "#c8733e", "#a14f35", "#783833", "#512b30"],
+  brewerBlues: ["#f7fbff", "#deebf7", "#c6dbef", "#9ecae1", "#6baed6", "#4292c6", "#2171b5", "#08519c", "#08306b"],
+  greens: ["#f7fcf5", "#e5f5e0", "#c7e9c0", "#a1d99b", "#74c476", "#41ab5d", "#238b45", "#006d2c", "#00441b"],
+  yellowRed: ["#ffffcc", "#ffeda0", "#fed976", "#feb24c", "#fd8d3c", "#fc4e2a", "#e31a1c", "#bd0026", "#800026"],
+  blueGreen: ["#fff7fb", "#ece7f2", "#d0d1e6", "#a6bddb", "#67a9cf", "#3690c0", "#02818a", "#016c59", "#014636"],
+};
+const DIV = {
+  plumOrange: {
+    low: ["#dcd5e7", "#b2a4cc", "#8672ab", "#5d4b8a", "#3a2c62"],
+    high: ["#f1d8c2", "#e2ac85", "#cb7d52", "#a6572f", "#723618"],
+  },
+  blueOrange: {
+    low: ["#d7e5f4", "#abc7e2", "#7ea8ce", "#527fae", "#315778"],
+    high: ["#f5dfc4", "#efbb8a", "#df8a52", "#c45b33", "#8e3824"],
+  },
+  tealRose: {
+    low: ["#d0e8e4", "#9ccdc4", "#69b0a7", "#388e8b", "#216874"],
+    high: ["#f0d8dd", "#ddaab8", "#c17d98", "#9e5576", "#713756"],
+  },
+  redBlue: {
+    low: ["#fddbc7", "#f4a582", "#d6604d", "#b2182b", "#67001f"],
+    high: ["#d1e5f0", "#92c5de", "#4393c3", "#2166ac", "#053061"],
+  },
+  brownTeal: {
+    low: ["#f6e8c3", "#dfc27d", "#bf812d", "#8c510a", "#543005"],
+    high: ["#c7eae5", "#80cdc1", "#35978f", "#01665e", "#003c30"],
+  },
+  orangePurple: {
+    low: ["#fee0b6", "#fdb863", "#f1a340", "#e08214", "#b35806"],
+    high: ["#d8daeb", "#b2abd2", "#8073ac", "#542788", "#2d004b"],
+  },
+};
+export const paletteIds = { seq: Object.keys(SEQ), div: Object.keys(DIV) };
 export const NEUTRAL = "#f1ece1";  // warm off-white: "around the midpoint", not "missing"
 
 const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -35,17 +64,19 @@ function ramp(stops, t) { // t in [0,1]
   return toHex(labs[i].map((v, j) => v + (labs[i + 1][j] - v) * f));
 }
 
-export function sequential(k) {
-  if (k === 1) return [ramp(SEQ, 0.5)];
+export function sequential(k, palette = "blue") {
+  const stops = SEQ[palette] || SEQ.blue;
+  if (k === 1) return [ramp(stops, 0.5)];
   // keep a little distance from both ends for small k
   const a = k <= 4 ? 0.06 : 0, b = k <= 4 ? 0.82 : 1;
-  return Array.from({ length: k }, (_, i) => ramp(SEQ, a + ((b - a) * i) / (k - 1)));
+  return Array.from({ length: k }, (_, i) => ramp(stops, a + ((b - a) * i) / (k - 1)));
 }
 
 // classes: [{lo, hi}], mid: midpoint value.
 // Classes completely below -> low arm, completely above -> high arm, straddling -> neutral.
 // Both arms use the same step size, so an asymmetric split keeps comparable lightness.
-export function diverging(classes, mid) {
+export function diverging(classes, mid, palette = "plumOrange") {
+  const { low: lowStops, high: highStops } = DIV[palette] || DIV.plumOrange;
   const side = classes.map((c) => (c.hi <= mid ? -1 : c.lo >= mid ? 1 : 0));
   const nLow = side.filter((s) => s < 0).length, nHigh = side.filter((s) => s > 0).length;
   const steps = Math.max(nLow, nHigh, 1);
@@ -54,7 +85,7 @@ export function diverging(classes, mid) {
   const pos = (d) => (steps === 1 ? 0.35 : 0.1 + ((end - 0.1) * (d - 1)) / (steps - 1));
   return classes.map((c, i) => {
     if (side[i] === 0) return NEUTRAL;
-    if (side[i] < 0) { const d = nLow - i; return ramp(DIV_LOW, pos(d)); }
-    const d = i - (classes.length - nHigh) + 1; return ramp(DIV_HIGH, pos(d));
+    if (side[i] < 0) { const d = nLow - i; return ramp(lowStops, pos(d)); }
+    const d = i - (classes.length - nHigh) + 1; return ramp(highStops, pos(d));
   });
 }
