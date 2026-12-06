@@ -3,3 +3,4 @@ raw/
 raw_geo/
 __pycache__/
 .DS_Store
+.vscode/

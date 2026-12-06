@@ -3,7 +3,7 @@
 // Diverging: plum (below the midpoint) and terracotta (above), meeting in a warm off-white.
 
 // lightness drops steadily, so neighbouring classes stay easy to tell apart
-const SEQ = ["#eeedf6", "#d3d4ea", "#aab5d8", "#7d95c2", "#5674a8", "#3b5688", "#283c66", "#172542"];
+const SEQ = ["#e2dfef", "#d3d4ea", "#aab5d8", "#7d95c2", "#5674a8", "#3b5688", "#283c66", "#172542"];
 const DIV_LOW = ["#dcd5e7", "#b2a4cc", "#8672ab", "#5d4b8a", "#3a2c62"];  // plum, near -> far
 const DIV_HIGH = ["#f1d8c2", "#e2ac85", "#cb7d52", "#a6572f", "#723618"];  // terracotta
 export const NEUTRAL = "#f1ece1";  // warm off-white: "around the midpoint", not "missing"

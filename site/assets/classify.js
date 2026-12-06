@@ -21,7 +21,7 @@ export function quantile(v, k) {
 }
 
 // Exact natural breaks: minimise the sum of squared deviations within classes
-// (Fisher 1958 / Jenks 1977), dynamic programming over the sorted values.
+// (Fisher 1958), dynamic programming over the sorted values.
 export function jenks(v, k) {
   const n = v.length;
   k = Math.min(k, uniq(v).length);

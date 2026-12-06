@@ -6,9 +6,9 @@
   <title>Classifying choropleth maps</title>
   <meta name="description" content="Interactive explainer of choropleth classification methods with Eurostat regional statistics (NUTS 2024).">
   <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/style.css?v=20261205232212">
+  <link rel="stylesheet" href="assets/style.css?v=20261206110500">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='9' width='4' height='6' fill='%23d3d4ea'/%3E%3Crect x='6' y='5' width='4' height='10' fill='%235674a8'/%3E%3Crect x='11' y='1' width='4' height='14' fill='%23172542'/%3E%3C/svg%3E">
-  <script type="module" src="assets/app.js?v=20261205232212"></script>
+  <script type="module" src="assets/app.js?v=20261206110500"></script>
 </head>
 <body>
   <header class="top">
@@ -52,6 +52,19 @@
         <div class="panel-head"></div>
         <div class="map-area">
           <svg class="map" role="img" data-i18n-label="ui.mapLabel" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="country-tool" id="country-tool">
+            <button type="button" class="country-open" id="country-open" aria-expanded="false" aria-controls="country-menu" data-i18n-title="ui.chooseCountry">
+              <span class="country-icon" aria-hidden="true">⌖</span><span id="country-current" data-i18n="ui.chooseCountry"></span>
+            </button>
+            <button type="button" class="country-clear" id="country-clear" data-i18n-aria="ui.showEurope" hidden>×</button>
+            <div class="country-menu" id="country-menu" hidden>
+              <label class="country-search-wrap">
+                <span class="visually-hidden" data-i18n="ui.searchCountry"></span>
+                <input id="country-search" type="search" autocomplete="off" data-country-search>
+              </label>
+              <div class="country-options" id="country-options" role="listbox"></div>
+            </div>
+          </div>
           <div class="zoom">
             <button type="button" id="zoom-in" data-i18n-aria="ui.zoomIn">+</button>
             <button type="button" id="zoom-out" data-i18n-aria="ui.zoomOut">−</button>
@@ -123,9 +136,9 @@
         <div id="m-when"></div>
         <h3 data-i18n="ui.watchOut"></h3>
         <div id="m-caution"></div>
-        <details class="refs-mini">
+        <details class="refs-mini" id="method-sources" hidden>
           <summary data-i18n="ui.sources"></summary>
-          <ul id="m-refs"></ul>
+          <ul></ul>
         </details>
       </section>
     </aside>
@@ -158,13 +171,6 @@
       <h2 data-i18n="ui.schemeTitle"></h2>
       <div id="guide-scheme"></div>
     </article>
-  </section>
-
-  <section class="wrap">
-    <details class="card refs-all">
-      <summary><h2 data-i18n="ui.referencesTitle"></h2></summary>
-      <ol id="refs" class="refs"></ol>
-    </details>
   </section>
 
   <div class="class-strip end" aria-hidden="true"></div>

@@ -30,13 +30,11 @@
     "colDistribution": "Geeignet für Verteilungen",
     "colQuestion": "Beantwortet die Frage",
     "classesTitle": "Wie viele Klassen?",
-    "referencesTitle": "Literatur",
     "langPending": "Diese Übersetzung ist noch in Arbeit. Fehlende Texte erscheinen auf Englisch.",
     "insetsLabel": "Gebiete in äußerster Randlage (nicht maßstabsgetreu)",
     "scheme": "Farbschema",
     "sequential": "Sequenziell",
     "diverging": "Divergierend",
-    "sdForcesDiverging": "Standardabweichungsklassen werden als unter und über dem Mittelwert gelesen und verwenden daher immer ein divergierendes Schema.",
     "midpointLabel": "Mittelpunkt: {m}",
     "limits": "Klassengrenzen",
     "limitsHint": "Grenzen durch Kommas getrennt eingeben, Dezimalstellen mit Punkt. Grenzen außerhalb des Wertebereichs werden ignoriert.",
@@ -59,7 +57,11 @@
     "projNote": "Lamberts flächentreue Azimutalprojektion (EPSG:3035). NUTS-2024-Grenzen © EuroGeographics.",
     "language": "Sprache",
     "settings": "Karteneinstellungen",
+    "chooseCountry": "Land wählen",
+    "searchCountry": "Länder suchen",
+    "showEurope": "Europa zeigen",
     "mapLabel": "Choroplethenkarte Europas nach Regionen",
+    "countryMapLabel": "Choroplethenkarte mit Fokus auf {country}",
     "histLabel": "Histogramm der Werte mit den Klassengrenzen",
     "fallbackYear": "Wert für {y}",
     "data": "Daten"
@@ -110,55 +112,65 @@
   },
   "methods": {
     "equal": {
-      "short": "Gleiche Intervalle",
-      "name": "Gleiche Intervalle (Equal Interval)",
+      "short": "Gleiches Intervall",
+      "name": "Gleiches Intervall",
       "how": [
         "Die Spannweite (Max − Min) wird in gleich breite Klassen geteilt. Nur die beiden Extremwerte zählen."
       ],
       "when": [
-        "Gleichmäßig verteilte Daten in vertrauten Einheiten.",
+        "Für annähernd gleichmäßig verteilte Daten oder Daten, bei denen gleich große Schritte sinnvoll sind (z. B. Prozentwerte oder Temperaturen).",
         "Mehrere Karten auf einer festen Skala."
       ],
       "caution": [
-        "Schiefe Daten: fast alle Regionen in einer Klasse.",
-        "Ein Ausreißer verschiebt alle Grenzen."
+        "Bei schiefen Daten können fast alle Regionen in einer Klasse liegen.",
+        "Ein Extremwert verschiebt alle Grenzen."
+      ],
+      "refs": [
+        "slocum"
       ]
     },
     "quantile": {
       "short": "Quantile",
       "name": "Quantile (gleiche Anzahl)",
       "how": [
-        "Jede Klasse erhält gleich viele Regionen."
+        "Die Klassen enthalten möglichst gleich viele Regionen. Gleiche Werte bleiben zusammen, daher können die Klassengrößen abweichen."
       ],
       "when": [
-        "Ranglisten: „das oberste Fünftel der Regionen“.",
+        "Ranglisten: Welche Regionen liegen in der höchsten Klasse?",
         "Schiefe oder ordinale Daten; Kartenserien (Brewer & Pickle 2002)."
       ],
       "caution": [
         "Ähnliche Werte können in verschiedene Klassen fallen, sehr verschiedene in dieselbe.",
         "In der Legende die tatsächlichen Grenzen angeben."
+      ],
+      "refs": [
+        "brewerPickle"
       ]
     },
     "jenks": {
       "short": "Natürliche Unterbrechungen",
       "name": "Natürliche Unterbrechungen (Jenks)",
       "how": [
-        "Die Grenzen minimieren die Varianz innerhalb der Klassen (Jenks 1967). Die Güte misst der GVF (0–1); hier exakt berechnet."
+        "Bei einer festgelegten Klassenanzahl minimieren die Grenzen die Summe der quadrierten Abweichungen innerhalb der Klassen (Fisher 1958). Die Güte der Klasseneinteilung wird mit dem GVF (0–1) gemessen. Die Klassengrenzen werden hier mit dynamischer Programmierung exakt optimiert (Wang & Song 2011)."
       ],
       "when": [
         "Ungleichmäßige Daten mit Clustern und Lücken.",
         "Eine einzelne Karte ohne externe Schwellenwerte."
       ],
       "caution": [
-        "Die Grenzen passen nur zu einem Datensatz; Karten sind nicht vergleichbar.",
-        "Die Grenzen sind krumme Zahlen – für die Legende runden. Ausreißer bekommen evtl. eigene Klassen."
+        "Die Grenzen passen zu einem Datensatz; getrennt klassifizierte Karten sind daher nicht direkt vergleichbar.",
+        "Exakte Grenzen können krumme Dezimalzahlen ergeben; geben Sie die tatsächlichen Grenzen an. Ausreißer können eigene Klassen bilden."
+      ],
+      "refs": [
+        "fisher",
+        "wangSong"
       ]
     },
     "stddev": {
       "short": "Standardabweichung",
       "name": "Standardabweichung",
       "how": [
-        "Klassen nach Abstand vom Mittelwert, in σ. Die äußeren Klassen sind offen; die Farben teilen sich am Mittelwert."
+        "Klassen nach Abstand vom Mittelwert, in σ. Die unterste Klasse hat keine untere, die oberste keine obere Grenze. Werte unter- und oberhalb des Mittelwerts werden mit unterschiedlichen Farbtönen dargestellt."
       ],
       "when": [
         "Annähernd normalverteilte, symmetrische Daten.",
@@ -167,21 +179,27 @@
       "caution": [
         "Bei schiefen Daten bleiben Klassen auf einer Seite leer.",
         "Der Mittelwert bezieht sich auf Regionen, nicht auf Menschen: Eine kleine Region zählt so viel wie eine große."
+      ],
+      "refs": [
+        "slocum"
       ]
     },
     "manual": {
       "short": "Manuell",
       "name": "Manuelle (definierte) Grenzen",
       "how": [
-        "Sie legen die Grenzen fest: politische Schwellenwerte, eine sinnvolle 0 oder 100, runde Zahlen. Eintippen oder im Histogramm ziehen."
+        "Sie legen die Klassengrenzen fest: etwa politisch vorgegebene Schwellenwerte, inhaltlich wichtige Werte wie 0 oder 100 oder runde Zahlen. Geben Sie die Werte ein oder verschieben Sie die Grenzen im Histogramm."
       ],
       "when": [
         "Bedeutsame Schwellenwerte.",
         "Gleiche Grenzen für mehrere Karten und Jahre."
       ],
       "caution": [
-        "Durch Verschieben lässt sich fast jedes Muster erzeugen oder verbergen (Monmonier 2018).",
-        "Die Wahl der Grenzen begründen."
+        "Veränderte Grenzen verändern das Muster, das Lesende wahrnehmen (Monmonier 2018).",
+        "Begründen Sie die Wahl der Grenzen."
+      ],
+      "refs": [
+        "monmonier"
       ]
     }
   },
@@ -209,12 +227,12 @@
   },
   "guide": {
     "classes": [
-      "3–7 Klassen reichen meist: Man unterscheidet nur wenige Farbstufen sicher (Slocum et al. 2022).",
-      "Weniger Klassen für kleine Karten und Beamer. Bei schiefen Daten bleiben zusätzliche gleiche Intervalle meist leer."
+      "Drei bis sieben Klassen reichen meist: Lesende können nur wenige Farbstufen sicher unterscheiden.",
+      "Für kleine Karten und Beamer weniger Klassen verwenden. Bei schiefen Daten können zusätzliche gleiche Intervalle leer bleiben."
     ],
     "scheme": [
-      "Sequenzielle Schemata zeigen niedrig bis hoch: Dichte, Alter, Arbeitslosigkeit.",
-      "Divergierende Schemata nutzen zwei Farbtöne um einen sinnvollen Mittelpunkt: 0 bei Veränderung, 100 beim BIP, den Mittelwert bei σ-Klassen (Brewer 1994)."
+      "Sequenzielle Schemata zeigen geordnete Werte von niedrig bis hoch: Dichte, Alter, Arbeitslosigkeit.",
+      "Divergierende Schemata nutzen zwei Farbtöne um einen sinnvollen Mittelpunkt: 0 bei Veränderungen, 100 beim BIP und den Mittelwert bei Standardabweichungsklassen."
     ]
   }
 }

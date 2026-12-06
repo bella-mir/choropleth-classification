@@ -112,7 +112,7 @@ def main():
     out["main"]["n3"] = nuts_paths(n3)
     out["main"]["n2"] = nuts_paths(n2)
 
-    nuts_cntr = {f["properties"]["CNTR_CODE"] for f in n3}
+    nuts_cntr = {f["properties"]["CNTR_CODE"] for f in n3 + n2}
     # GISCO uses EL/UK in NUTS but GR/UK in CNTR_ID
     bg = []
     for f in cntr:
@@ -124,18 +124,25 @@ def main():
             bg.append(path_d(g, fx, fy))
     out["main"]["bg"] = "".join(bg)
 
-    # Country borders between / around NUTS countries (land only)
+    # Keep each NUTS country's full outline for focus mode; the shared layer
+    # draws only land borders so every country stays legible at the Europe scale.
     lines = []
+    country_borders = {}
     for f in bn:
         p = f["properties"]
         sides = {(p.get(k) or "")[:2] for k in ("LEFT_NUTS3", "RGHT_NUTS3")}
         # skip lines that belong only to countries without NUTS regions on the
         # map (Ukraine/Moldova/Belarus/Russia borders of candidate countries)
-        if p["LEVL_CODE"] == 0 and p["COAS_FLAG"] == "F" and sides & nuts_cntr:
+        if p["LEVL_CODE"] == 0 and sides & nuts_cntr:
             g = shape(f["geometry"]).intersection(fb)
             if not g.is_empty:
-                lines.append(path_d(g, fx, fy))
+                d = path_d(g, fx, fy)
+                for code in sides & nuts_cntr:
+                    country_borders.setdefault(code, []).append(d)
+                if p["COAS_FLAG"] == "F":
+                    lines.append(d)
     out["main"]["borders"] = "".join(lines)
+    out["main"]["countryBorders"] = {code: "".join(paths) for code, paths in country_borders.items()}
 
     # ---- insets from WGS84 data, each in its own LAEA
     n3w = load("nuts_2024_l3_4326_03m.geojson")  # 1:3M: small islands need detail

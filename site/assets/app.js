@@ -1,5 +1,5 @@
-import * as C from "./classify.js?v=20261205232212";
-import { sequential, diverging } from "./colors.js?v=20261205232212";
+import * as C from "./classify.js?v=20261206110500";
+import { sequential, diverging } from "./colors.js?v=20261206110500";
 
 // ---------- configuration (not translated) ----------
 const LANGS = ["en", "de", "ru"];
@@ -10,11 +10,12 @@ const K_METHODS = ["equal", "quantile", "jenks"];
 // to suit the shape of its distribution; it is marked on the method buttons
 const IND = {
   density:      { log: true,  midpoint: null, manual: [25, 50, 100, 300, 1000, 5000], rec: { m: "quantile", k: 5 } },
-  growth:       { log: false, midpoint: 0,    manual: [-10, -5, 0, 5, 10], rec: { m: "manual" } },
-  migration:    { log: false, midpoint: 0,    manual: [-5, 0, 5, 10, 20], rec: { m: "manual" } },
+  growth:       { log: false, midpoint: 0,    lockDiverging: true, manual: [-10, -5, 0, 5, 10], rec: { m: "manual" } },
+  migration:    { log: false, midpoint: 0,    lockDiverging: true, manual: [-5, 0, 5, 10, 20], rec: { m: "manual" } },
   age65:        { log: false, midpoint: null, manual: [15, 20, 25, 30], rec: { m: "stddev" } },
   unemployment: { log: false, midpoint: null, manual: [3, 5, 7.5, 10, 15], rec: { m: "jenks", k: 5 } },
-  // scheme: default colour scheme; a midpoint only makes "diverging" available
+  // scheme: default colour scheme; a midpoint makes diverging meaningful. Some
+  // indicators with a meaningful zero midpoint also lock the scheme to diverging.
   gdp:          { log: true,  midpoint: 100,  manual: [50, 75, 100, 125, 150, 200], scheme: "seq", rec: { m: "manual", scheme: "div" } },
 };
 // until the reader picks a method or classes, switching the indicator shows its recommended view
@@ -23,12 +24,13 @@ function applyRec() {
   S.method = r.m; S.k = r.k ?? 5; S.scheme = r.scheme ?? null;
 }
 // bump when files change, so browsers never show stale translations or data
-const VERSION = "20261205232212";
+const VERSION = "20261206110500";
 const EUROSTAT = (code) => `https://ec.europa.eu/eurostat/databrowser/view/${code}/default/table`;
 
 // ---------- state ----------
 const S = {
   lang: "en", ind: "density", method: "equal", k: 5, sdStep: 1,
+  country: null,
   cmp: null,    // method of the second map, null = no comparison
   scheme: null, // null = indicator default
   manual: {},   // per indicator: array of limits
@@ -40,6 +42,7 @@ let T = {};     // merged translations
 let EN = {};
 let GEO, DATA;
 let CURS = [];  // computed state per visible map: [A] or [A, B]
+let countryMenuOpen = false, countryQuery = "";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, attrs = {}, ...kids) => {
@@ -115,6 +118,8 @@ function readHash() {
   const k = +p.get("k"); if (k >= 3 && k <= 9) S.k = k;
   if (p.get("sd") === "0.5") S.sdStep = 0.5;
   if (["seq", "div"].includes(p.get("scheme"))) S.scheme = p.get("scheme");
+  if (IND[S.ind].lockDiverging) S.scheme = null;
+  if (/^[A-Z]{2}$/.test(p.get("country") || "")) S.country = p.get("country");
   if (p.get("log") != null) S.log = p.get("log") === "1";
   const lim = (p.get("lim") || "").split("_").filter(Boolean).map(Number).filter(Number.isFinite);
   if (lim.length) S.manual[S.ind] = lim;
@@ -129,6 +134,7 @@ function writeHash() {
   const p = new URLSearchParams(S.langSet ? { lang: S.lang } : {});
   p.set("ind", S.ind); p.set("m", S.method);
   if (S.cmp) p.set("cmp", S.cmp);
+  if (S.country) p.set("country", S.country);
   const ms = usedMethods();
   if (ms.includes("stddev")) p.set("sd", S.sdStep);
   if (ms.some((m) => K_METHODS.includes(m))) p.set("k", S.k);
@@ -141,7 +147,9 @@ function writeHash() {
 // ---------- derived ----------
 function compute(method) {
   const meta = DATA[S.ind], cfg = IND[S.ind];
-  const entries = Object.entries(meta.values);
+  const allEntries = Object.entries(meta.values);
+  const entries = S.country ? allEntries.filter(([id]) => GEO.names[id]?.[1] === S.country) : allEntries;
+  if (!entries.length && S.country) { S.country = null; return compute(method); }
   const sorted = entries.map((e) => e[1]).sort((a, b) => a - b);
   const limits = S.manual[S.ind] ?? cfg.manual;
   let classes;
@@ -154,12 +162,14 @@ function compute(method) {
   }
   const st = C.stats(sorted);
   let scheme = method === "stddev" ? "div" : S.scheme ?? cfg.scheme ?? (cfg.midpoint != null ? "div" : "seq");
+  if (cfg.lockDiverging) scheme = "div";
   if (scheme === "div" && cfg.midpoint == null && method !== "stddev") scheme = "seq";
   const mid = method === "stddev" ? st.mean : cfg.midpoint;
   const colors = scheme === "seq" ? sequential(classes.length) : diverging(classes, mid);
   const counts = classes.map(() => 0);
   const cls = {};
-  for (const [id, v] of entries) { const c = C.classOf(v, classes); cls[id] = c; counts[c]++; }
+  for (const [id, v] of allEntries) cls[id] = C.classOf(v, classes);
+  for (const [id, v] of entries) counts[cls[id]]++;
   return { method, meta, cfg, sorted, classes, colors, counts, cls, st, scheme, mid, limits, gvf: C.gvf(sorted, classes) };
 }
 
@@ -172,8 +182,8 @@ let view;
 function buildPanel(root, index) {
   const [x0, y0, w, h] = GEO.frame;
   const P = {
-    index, root, svg: $(".map", root), head: $(".panel-head", root), legend: $(".panel-legend .legend", root),
-    paths: { n3: new Map(), n2: new Map() }, hovers: [],
+    root, svg: $(".map", root), head: $(".panel-head", root), legend: $(".panel-legend .legend", root),
+    paths: { n3: new Map(), n2: new Map() }, hovers: [], focusBorder: null, focusHalo: null,
   };
   P.svg.setAttribute("viewBox", `${x0} ${y0} ${w} ${h}`);
   P.svg.style.aspectRatio = `${w} / ${h}`;
@@ -193,7 +203,9 @@ function buildPanel(root, index) {
     return hp;
   };
   const mainHover = addRegions(P.svg, GEO.main);
-  P.svg.append(el("path", { class: "borders", d: GEO.main.borders }), mainHover);
+  P.focusHalo = el("path", { class: "focus-halo", "aria-hidden": "true" });
+  P.focusBorder = el("path", { class: "focus-border", "aria-hidden": "true" });
+  P.svg.append(el("path", { class: "borders", d: GEO.main.borders }), P.focusHalo, P.focusBorder, mainHover);
 
   const box = $(".insets", root);
   for (const ins of GEO.insets) {
@@ -217,18 +229,130 @@ function buildMaps() {
       el("line", { x1: 0, y1: 0, x2: 0, y2: 6, stroke: "var(--nodata-line)", "stroke-width": 1.6 })))));
   $$(".panel").forEach((root, i) => panels.push(buildPanel(root, i)));
   setupZoomButtons();
-  document.addEventListener("click", (e) => { if (!e.target.closest?.(".panel")) { pinned = null; hideTip(); } });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { pinned = null; hideTip(); } });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.("#country-tool")) {
+      countryMenuOpen = false;
+      const menu = $("#country-menu"), button = $("#country-open");
+      if (menu) menu.hidden = true;
+      if (button) button.setAttribute("aria-expanded", "false");
+    }
+    if (!e.target.closest?.(".panel")) { pinned = null; hideTip(); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const countryUiWasOpen = countryMenuOpen;
+      countryMenuOpen = false;
+      const menu = $("#country-menu"), button = $("#country-open");
+      if (menu) menu.hidden = true;
+      if (button) {
+        button.setAttribute("aria-expanded", "false");
+        if (countryUiWasOpen) button.focus();
+      }
+      pinned = null; hideTip();
+    }
+  });
 }
 
 function paint(P, cur) {
   const lvl = cur.meta.level === 2 ? "n2" : "n3";
   document.body.dataset.level = lvl;
+  P.svg.setAttribute("aria-label", S.country
+    ? t("ui.countryMapLabel", { country: countryName(S.country) })
+    : t("ui.mapLabel"));
+  P.root.classList.toggle("country-focus", Boolean(S.country));
+  const countryBorder = S.country ? GEO.main.countryBorders?.[S.country] || "" : "";
+  P.focusHalo.setAttribute("d", countryBorder);
+  P.focusBorder.setAttribute("d", countryBorder);
   for (const [id, ps] of P.paths[lvl]) {
     const c = cur.cls[id];
     const fill = c == null ? "url(#hatch)" : cur.colors[c];
-    for (const p of ps) { p.style.fill = fill; p.dataset.c = c ?? "x"; }
+    for (const p of ps) {
+      p.style.fill = fill;
+      p.dataset.c = c ?? "x";
+      p.classList.toggle("outside-country", Boolean(S.country) && GEO.names[id]?.[1] !== S.country);
+    }
   }
+}
+
+function countryName(code) {
+  if (code === "XK") return S.lang === "ru" ? "Косово" : "Kosovo";
+  const iso = code === "EL" ? "GR" : code === "UK" ? "GB" : code;
+  try { return new Intl.DisplayNames([S.lang], { type: "region" }).of(iso) || code; }
+  catch { return code; }
+}
+
+function renderCountryTool() {
+  const open = $("#country-open"), clear = $("#country-clear"), menu = $("#country-menu");
+  const options = $("#country-options"), search = $("#country-search");
+  open.setAttribute("aria-expanded", String(countryMenuOpen));
+  open.title = t("ui.chooseCountry");
+  open.setAttribute("aria-label", S.country ? `${t("ui.chooseCountry")}: ${countryName(S.country)}` : t("ui.chooseCountry"));
+  $("#country-current").textContent = S.country ? countryName(S.country) : t("ui.chooseCountry");
+  clear.hidden = !S.country;
+  clear.title = t("ui.showEurope");
+  menu.hidden = !countryMenuOpen;
+  search.placeholder = t("ui.searchCountry");
+  const countryCodes = [...new Set(Object.values(GEO.names).map(([, code]) => code))]
+    .sort((a, b) => countryName(a).localeCompare(countryName(b), S.lang));
+  options.replaceChildren(
+    el("button", {
+      type: "button", id: "country-europe-option", class: "country-option country-option-europe",
+      role: "option", "aria-selected": !S.country, text: t("ui.showEurope"), onclick: clearCountry,
+    }),
+    ...countryCodes.map((code) => el("button", {
+      type: "button", class: "country-option", role: "option", "aria-selected": code === S.country,
+      text: countryName(code), onclick: () => selectCountry(code),
+    })));
+  search.value = countryQuery;
+  filterCountryOptions();
+  open.onclick = () => {
+    countryMenuOpen = !countryMenuOpen;
+    menu.hidden = !countryMenuOpen;
+    open.setAttribute("aria-expanded", String(countryMenuOpen));
+    if (countryMenuOpen) { search.focus(); search.select(); }
+  };
+  clear.onclick = clearCountry;
+  search.oninput = () => { countryQuery = search.value; filterCountryOptions(); };
+}
+
+function filterCountryOptions() {
+  const query = countryQuery.trim().toLocaleLowerCase(S.lang);
+  $$(".country-option:not(.country-option-europe)").forEach((button) => {
+    button.hidden = !button.textContent.toLocaleLowerCase(S.lang).includes(query);
+  });
+}
+
+function selectCountry(code) {
+  if (!code) return;
+  S.country = code;
+  countryMenuOpen = false; countryQuery = "";
+  update();
+  focusCountry(code);
+}
+
+function clearCountry() {
+  S.country = null; countryMenuOpen = false; countryQuery = "";
+  update();
+  setView({ x: GEO.frame[0], y: GEO.frame[1], w: GEO.frame[2], h: GEO.frame[3] });
+}
+
+function focusCountry(code) {
+  const P = panels[0];
+  if (!P || !code) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const paths of Object.values(P.paths)) for (const [id, list] of paths) {
+    if (GEO.names[id]?.[1] !== code) continue;
+    for (const path of list) {
+      if (path.ownerSVGElement !== P.svg) continue;
+      const b = path.getBBox();
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+      x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height);
+    }
+  }
+  if (!Number.isFinite(x0)) return;
+  const [, , fw, fh] = GEO.frame;
+  const w = Math.max(x1 - x0, (y1 - y0) * fw / fh) * 1.14;
+  setView({ x: (x0 + x1 - w) / 2, y: (y0 + y1 - w * fh / fw) / 2, w });
 }
 
 // ---------- tooltip / hover ----------
@@ -394,7 +518,10 @@ function setupZoomButtons() {
   window.addEventListener("pointercancel", end);
   $("#zoom-in").onclick = () => zoomAt(1.6, view.x + view.w / 2, view.y + view.h / 2);
   $("#zoom-out").onclick = () => zoomAt(1 / 1.6, view.x + view.w / 2, view.y + view.h / 2);
-  $("#zoom-reset").onclick = () => setView({ x: GEO.frame[0], y: GEO.frame[1], w: GEO.frame[2], h: GEO.frame[3] });
+  $("#zoom-reset").onclick = () => {
+    if (S.country) { clearCountry(); return; }
+    setView({ x: GEO.frame[0], y: GEO.frame[1], w: GEO.frame[2], h: GEO.frame[3] });
+  };
   $("#zoom-reset").disabled = true;
 }
 
@@ -409,6 +536,8 @@ function segmented(container, items, active, onPick, labelOf) {
 const ctlBlock = (label, cls, ...kids) => el("div", { class: `ctl ${cls}` }, el("span", { class: "ctl-label", text: label }), ...kids);
 
 function renderControls(cur) {
+  renderCountryTool();
+
   const sel = $("#ind-select");
   sel.replaceChildren(...Object.keys(IND).map((id) => el("option", { value: id, selected: id === S.ind, text: t(`indicators.${id}.short`) })));
   sel.onchange = () => { S.ind = sel.value; S.log = null; S.scheme = null; if (!S.touched) applyRec(); update(); };
@@ -448,7 +577,7 @@ function renderControls(cur) {
   // the choice follows those maps: diverging needs a meaningful midpoint of the indicator.
   const free = CURS.filter((c) => c.method !== "stddev");
   const shown = free[0]?.scheme ?? "div";
-  const off = { seq: !free.length, div: free.length > 0 && cur.cfg.midpoint == null };
+  const off = { seq: !free.length || cur.cfg.lockDiverging, div: free.length > 0 && cur.cfg.midpoint == null };
   const five = [0, 1, 2, 3, 4].map((i) => ({ lo: i, hi: i + 1 }));
   const strips = { seq: sequential(5), div: diverging(five, 2.5) };
   $("#scheme-swatches").replaceChildren(...["seq", "div"].map((v) => {
@@ -456,9 +585,8 @@ function renderControls(cur) {
     return el("button", { type: "button", class: "sw-btn", title: name, "aria-label": name, "aria-pressed": v === shown ? "true" : "false",
       disabled: off[v], onclick: () => { if (v !== shown) { S.scheme = v; update(); } } }, strips[v].map((c) => el("i", { style: `background:${c}` })));
   }));
-  $("#scheme-note").classList.toggle("sd-note", S.method === "stddev");
-  $("#scheme-note").textContent = S.method === "stddev" ? t("ui.sdForcesDiverging")
-    : cur.scheme === "div" ? t("ui.midpointLabel", { m: `${num(cur.mid, dec(cur))} ${t(`indicators.${S.ind}.unitShort`)}` }) : "";
+  $("#scheme-note").textContent = S.method !== "stddev" && cur.scheme === "div" && cur.mid !== 0
+    ? t("ui.midpointLabel", { m: `${num(cur.mid, dec(cur))} ${t(`indicators.${S.ind}.unitShort`)}` }) : "";
 
   const ct = $("#compare-toggle");
   ct.setAttribute("aria-pressed", S.cmp ? "true" : "false");
@@ -519,7 +647,8 @@ function fitSelect(sel, slack = 14) {
   sel.style.width = `${Math.ceil(probe.getBoundingClientRect().width) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + slack}px`;
 }
 function noDataRow(cur) {
-  const nd = [...panels[0].paths[level()].keys()].filter((id) => cur.meta.values[id] == null).length;
+  const nd = [...panels[0].paths[level()].keys()].filter((id) =>
+    (!S.country || GEO.names[id]?.[1] === S.country) && cur.meta.values[id] == null).length;
   return el("li", { class: "nodata" },
     el("span", { class: "sw hatch" }), el("span", { class: "lab", text: t("ui.noData") }), el("span", { class: "bar" }), el("span", { class: "n", text: String(nd) }));
 }
@@ -570,7 +699,8 @@ function placeShared(two) {
 const methodBlock = (id) => {
   const m = t(`methods.${id}`);
   return [...paras(m.how), el("h3", { text: t("ui.useWhen") }), list(m.when),
-    el("h3", { text: t("ui.watchOut") }), el("div", { class: "caution" }, list(m.caution))];
+    el("h3", { text: t("ui.watchOut") }), el("div", { class: "caution" }, list(m.caution)),
+    methodSources(m)];
 };
 function renderPanels() {
   const two = CURS.length > 1;
@@ -788,6 +918,25 @@ function renderStats(cur) {
 }
 const paras = (arr) => (Array.isArray(arr) ? arr : [arr]).map((p) => el("p", { text: p }));
 const list = (arr) => el("ul", {}, (Array.isArray(arr) ? arr : [arr]).map((p) => el("li", { text: p })));
+const refText = (key) => t(`refs.${key}`);
+function methodSources(m) {
+  const refs = m.refs || [];
+  if (!refs.length) return null;
+  return el("details", { class: "refs-mini" },
+    el("summary", { text: t("ui.sources") }),
+    el("ul", {}, refs.map((key) => el("li", { text: refText(key) }))));
+}
+function guideSources(keys) {
+  return el("details", { class: "refs-mini" },
+    el("summary", { text: t("ui.sources") }),
+    el("ul", {}, keys.map((key) => el("li", { text: refText(key) }))));
+}
+function addCitation(paragraph, label) {
+  if (!paragraph) return;
+  const text = paragraph.textContent.replace(/[.!?…]\s*$/, "");
+  paragraph.textContent = text;
+  paragraph.append(" (", label, ").");
+}
 
 function renderTexts() {
   const m = t(`methods.${S.method}`);
@@ -795,7 +944,9 @@ function renderTexts() {
   $("#m-how").replaceChildren(...paras(m.how));
   $("#m-when").replaceChildren(list(m.when));
   $("#m-caution").replaceChildren(list(m.caution));
-  $("#m-refs").replaceChildren(...m.refs.map((r) => el("li", { text: t(`refs.${r}`) })));
+  const refs = m.refs || [];
+  $("#method-sources").hidden = refs.length === 0;
+  $("#method-sources").replaceChildren(...(methodSources(m)?.childNodes || []));
 }
 
 function renderStatic() {
@@ -817,15 +968,19 @@ function renderStatic() {
   const strip = (colors, mid) => el("div", { class: "ramp" + (mid ? " has-mid" : "") }, colors.map((c) => el("span", { style: `background:${c}` })));
   const row = (label, s) => el("div", { class: "ramp-row" }, el("span", { class: "ramp-lab", text: label }), s);
   const fake = (n) => Array.from({ length: n }, (_, i) => ({ lo: i - n / 2, hi: i + 1 - n / 2 })); // n classes around 0
+  const classNotes = paras(t("guide.classes"));
+  addCitation(classNotes[0], "Slocum et al. (2022)");
   $("#guide-classes").replaceChildren(
     el("div", { class: "ramps", id: "k-demo" }),  // filled by renderClassDemo
-    ...paras(t("guide.classes")));
+    ...classNotes,
+    guideSources(["slocum"]));
   renderClassDemo();
+  const schemeNotes = paras(t("guide.scheme"));
+  addCitation(schemeNotes[1], "Brewer (1994)");
   $("#guide-scheme").replaceChildren(
     el("div", { class: "ramps" }, row(t("ui.sequential"), strip(sequential(6))), row(t("ui.diverging"), strip(diverging(fake(6), 0), true))),
-    ...paras(t("guide.scheme")));
-  const refs = Object.keys(EN.refs).map((k) => t(`refs.${k}`)).sort();
-  $("#refs").replaceChildren(...refs.map((r) => el("li", { text: r })));
+    ...schemeNotes,
+    guideSources(["brewer1994"]));
 }
 
 // "How many classes?": one ramp with − / +. A demonstration on its own: it does not change the map
@@ -873,6 +1028,7 @@ async function init() {
   setupHistogramEditing();
   renderStatic();
   update();
+  if (S.country) focusCountry(S.country);
   PHONE.addEventListener("change", update);
   new ResizeObserver(updateScale).observe($(".maps"));
   document.body.classList.add("ready");
