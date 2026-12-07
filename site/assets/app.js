@@ -24,7 +24,7 @@ function applyRec() {
   S.method = r.m; S.k = r.k ?? 5; S.scheme = r.scheme ?? null;
 }
 // bump when files change, so browsers never show stale translations or data
-const VERSION = "20261207-11";
+const VERSION = "20261207-13";
 const EUROSTAT = (code) => `https://ec.europa.eu/eurostat/databrowser/view/${code}/default/table`;
 
 // ---------- state ----------
