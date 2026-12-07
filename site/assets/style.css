@@ -70,13 +70,6 @@ a:hover { color: #34449a; text-decoration-color: currentColor; }
   .ctl-method > .ctl-label { grid-column: 1; grid-row: 1; min-width: 0; }
   #method-buttons, .ctl-method .method-pick { grid-column: 1; grid-row: 2; }
   #compare-toggle { grid-column: 2; grid-row: 2; }
-  body:not(.comparing) .controls:has(.ctl-sd) { display: grid; grid-template-columns: max-content max-content 1fr; align-items: start; column-gap: 24px; row-gap: 8px; }
-  body:not(.comparing) .controls:has(.ctl-sd) .ctl-method { grid-column: 1; grid-row: 1; }
-  body:not(.comparing) .controls:has(.ctl-sd) .ctl-k { grid-column: 2; grid-row: 1; }
-  body:not(.comparing) .controls:has(.ctl-sd) .ctl-sd { grid-column: 1; grid-row: 2; }
-  body:not(.comparing) .controls:has(.ctl-sd) .ctl-scheme { grid-column: 2; grid-row: 2; }
-  body:not(.comparing) .controls:has(.ctl-sd) .scheme-note { grid-column: 1 / -1; grid-row: 3; }
-  body:not(.comparing) .controls:has(.ctl-sd) .ctl-lim { grid-column: 1 / -1; grid-row: 4; }
 }
 @media (min-width: 1201px) {
   .ctl-row .scheme-note { min-width: 0; flex: 0 1 260px; }
@@ -145,10 +138,11 @@ select { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: var(-
 .k-step output { min-width: 24px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* manual limits */
-.limits-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
-.limits { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); width: min(300px, 52vw); background: var(--card); font-variant-numeric: tabular-nums; }
+.limits-control { min-width: 0; max-width: 100%; }
+.limits-row { display: flex; gap: 6px; align-items: center; }
+.limits { box-sizing: border-box; width: min(calc(var(--limits-size) + 22px), 300px, 52vw); max-width: 100%; min-width: 0; font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); font-variant-numeric: tabular-nums; }
 .limits:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.limits-warn { flex-basis: 100%; font-size: 12px; color: #8a5300; }
+.limits-warn { display: block; max-width: min(400px, 85vw); margin-top: 6px; overflow-wrap: anywhere; font-size: 12px; color: #8a5300; }
 button.ghost { font: inherit; font-size: 13px; border: 1px solid transparent; background: var(--soft); border-radius: var(--radius); padding: 6px 10px; cursor: pointer; color: var(--ink-2); }
 
 /* "Compare": a quiet text button next to the methods */
@@ -183,6 +177,23 @@ button.link-toggle .ico { display: inline-block; width: 1em; text-align: center;
 .panel { min-width: 0; }
 .map-area { position: relative; }
 .map { display: block; width: 100%; height: auto; aspect-ratio: 4820 / 4070; background: #fff; touch-action: pan-y; cursor: default; user-select: none; -webkit-user-select: none; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  body:not(.comparing) .grid {
+    --workspace-height: calc(100dvh - var(--workspace-top, 160px) - 16px);
+    --side-min-width: 360px;
+    /* Leave room for the card padding and the source caption beneath the SVG. */
+    --map-fit-width: calc((var(--workspace-height) - 64px) * 4820 / 4070);
+    grid-template-columns:
+      min(calc(100% - var(--side-min-width) - 20px), var(--map-fit-width))
+      minmax(var(--side-min-width), 540px);
+  }
+  body:not(.comparing) .side {
+    max-height: var(--workspace-height);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding-inline: 8px;
+  }
+}
 .map.zoomed { touch-action: none; cursor: grab; }
 .map .bg, .inset .bg { fill: var(--land-bg); stroke: var(--land-bg); stroke-width: .6; vector-effect: non-scaling-stroke; }
 .regions path { stroke: #fff; stroke-width: .35; vector-effect: non-scaling-stroke; stroke-linejoin: round; transition: fill .25s, opacity .15s; }
@@ -422,8 +433,7 @@ tbody th { font-weight: 600; white-space: nowrap; }
   .segmented.small { background: transparent; padding: 0; gap: 4px; flex-wrap: wrap; }
   .segmented.small .seg { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; }
   .segmented.small .seg[aria-pressed="true"] { border-color: var(--ink); box-shadow: none; }
-  .ctl .limits-row { flex-wrap: nowrap; }
-  .ctl .limits { width: 100%; min-width: 0; flex: 1 1 auto; padding: 4px 8px; }
+  .ctl .limits { padding: 4px 8px; }
   .ctl button.ghost { flex: none; padding: 4px 8px; }
 
   /* the map from edge to edge; only "reset view" (pinch to zoom) */

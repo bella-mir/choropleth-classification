@@ -5,6 +5,7 @@
     "ready": true
   },
   "ui": {
+    "author": "Bella Mironova",
     "pageTitle": "Klassenbildung in Choroplethenkarten",
     "indicator": "Indikator",
     "method": "Methode",
@@ -128,14 +129,14 @@
   },
   "methods": {
     "equal": {
-      "short": "Gleiches Intervall",
-      "name": "Gleiches Intervall",
+      "short": "Gleich breite Intervalle",
+      "name": "Gleich breite Intervalle",
       "how": [
-        "Die Spannweite (Max − Min) wird in gleich breite Klassen geteilt. Nur die beiden Extremwerte zählen."
+        "Der Wertebereich vom kleinsten bis zum größten Wert wird in gleich breite Klassen eingeteilt."
       ],
       "when": [
-        "Für annähernd gleichmäßig verteilte Daten oder Daten, bei denen gleich große Schritte sinnvoll sind (z. B. Prozentwerte oder Temperaturen).",
-        "Mehrere Karten auf einer festen Skala."
+        "Wenn eine feste Schrittweite sinnvoll ist. Der Bereich von 0 bis 40 % lässt sich beispielsweise in vier Klassen zu je 10 Prozentpunkten einteilen.",
+        "Für eine Kartenserie mit gemeinsamer Skala."
       ],
       "caution": [
         "Bei schiefen Daten können fast alle Regionen in einer Klasse liegen.",
@@ -164,14 +165,13 @@
       ]
     },
     "jenks": {
-      "short": "Natürliche Unterbrechungen",
-      "name": "Natürliche Unterbrechungen (Jenks)",
+      "short": "Natürliche Klassengrenzen",
+      "name": "Natürliche Klassengrenzen (Jenks)",
       "how": [
         "Bei einer festgelegten Klassenanzahl minimieren die Grenzen die Summe der quadrierten Abweichungen innerhalb der Klassen (Fisher 1958). Die Güte der Klasseneinteilung wird mit dem GVF (0–1) gemessen. Die Klassengrenzen werden hier mit dynamischer Programmierung exakt optimiert (Wang & Song 2011)."
       ],
       "when": [
-        "Ungleichmäßige Daten mit Clustern und Lücken.",
-        "Eine einzelne Karte ohne externe Schwellenwerte."
+        "Für eine einzelne Karte, wenn die Daten Gruppen ähnlicher Werte mit deutlichen Lücken dazwischen aufweisen."
       ],
       "caution": [
         "Die Grenzen passen zu einem Datensatz; getrennt klassifizierte Karten sind daher nicht direkt vergleichbar.",
@@ -202,16 +202,16 @@
     },
     "manual": {
       "short": "Manuell",
-      "name": "Manuelle (definierte) Grenzen",
+      "name": "Manuelle Klassengrenzen",
       "how": [
-        "Sie legen die Klassengrenzen fest: etwa politisch vorgegebene Schwellenwerte, inhaltlich wichtige Werte wie 0 oder 100 oder runde Zahlen. Geben Sie die Werte ein oder verschieben Sie die Grenzen im Histogramm."
+        "Sie legen die Klassengrenzen selbst fest. Auf einer Karte zur Bevölkerungsentwicklung hebt eine Klassengrenze bei 0 ‰ beispielsweise die Regionen hervor, in denen die Bevölkerung gewachsen ist. Geben Sie die Grenzwerte ein oder verschieben Sie die Klassengrenzen im Histogramm."
       ],
       "when": [
-        "Bedeutsame Schwellenwerte.",
-        "Gleiche Grenzen für mehrere Karten und Jahre."
+        "Um zu zeigen, wo ein Schwellenwert überschritten wird, etwa ein gesetzlicher Grenzwert.",
+        "Verwenden Sie beim Vergleich von Karten aus verschiedenen Jahren dieselben Klassengrenzen."
       ],
       "caution": [
-        "Veränderte Grenzen verändern das Muster, das Lesende wahrnehmen (Monmonier 2018).",
+        "Die Wahl der Klassengrenzen beeinflusst, welche räumlichen Unterschiede auf der Karte auffallen (Monmonier 2018).",
         "Begründen Sie die Wahl der Grenzen."
       ],
       "refs": [
@@ -221,7 +221,7 @@
   },
   "compare": {
     "equal": [
-      "Gleichverteilt; vertraute Einheiten",
+      "Annähernd gleichverteilt",
       "Wie groß ist der Wert?"
     ],
     "quantile": [
@@ -237,8 +237,8 @@
       "Wie weit vom Durchschnitt?"
     ],
     "manual": [
-      "Alle, wenn externe Schwellen existieren",
-      "Liegt der Wert über oder unter einer Schwelle?"
+      "Beliebige Verteilung",
+      "Liegt der Wert über oder unter dem Schwellenwert?"
     ]
   },
   "guide": {

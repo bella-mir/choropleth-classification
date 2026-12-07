@@ -5,6 +5,7 @@
     "ready": true
   },
   "ui": {
+    "author": "Bella Mironova",
     "pageTitle": "Classifying choropleth maps",
     "indicator": "Indicator",
     "method": "Method",
@@ -131,11 +132,11 @@
       "short": "Equal interval",
       "name": "Equal interval",
       "how": [
-        "The range (max − min) is split into classes of equal width. Only the two extremes matter."
+        "The range from the minimum to the maximum is divided into classes of equal width."
       ],
       "when": [
-        "For roughly uniform data, or where equal-sized steps are meaningful (such as percentages or temperature).",
-        "Several maps on one fixed scale."
+        "When a consistent step is useful. For example, you can divide the range from 0% to 40% into four classes, each 10 percentage points wide.",
+        "For a series of maps that share a scale."
       ],
       "caution": [
         "Skewed data: most regions can end up in one class.",
@@ -170,8 +171,7 @@
         "For a chosen number of classes, breakpoints minimise the total squared deviations within classes (Fisher 1958). GVF (0–1) measures the fit. This version finds the optimum exactly with dynamic programming (Wang & Song 2011)."
       ],
       "when": [
-        "Uneven data with clusters and gaps.",
-        "A single map without external thresholds."
+        "For a single map when similar values cluster together with clear gaps between groups."
       ],
       "caution": [
         "Breakpoints fit one dataset, so maps classified separately are not directly comparable.",
@@ -202,17 +202,17 @@
     },
     "manual": {
       "short": "Manual",
-      "name": "Manual (defined) limits",
+      "name": "Manual class breaks",
       "how": [
-        "You choose the class limits: policy thresholds, meaningful values such as 0 or 100, or round-number limits. Enter them or drag them on the histogram."
+        "Choose your own class breaks. On a population change map, for example, a break at 0‰ highlights regions where the population grew. Type the break values or drag the breaks on the histogram."
       ],
       "when": [
-        "Meaningful thresholds.",
-        "The same limits across maps and years."
+        "To show where values exceed a threshold, such as a regulatory limit.",
+        "Use the same class breaks when comparing maps across years."
       ],
       "caution": [
-        "Changing limits changes the pattern readers see (Monmonier 2018).",
-        "Explain why these limits were chosen."
+        "Your choice of class breaks affects which spatial differences stand out on the map (Monmonier 2018).",
+        "Explain why you chose those class breaks."
       ],
       "refs": [
         "monmonier"
@@ -221,7 +221,7 @@
   },
   "compare": {
     "equal": [
-      "Uniform; familiar units",
+      "Roughly uniform",
       "How large is the value?"
     ],
     "quantile": [
@@ -237,7 +237,7 @@
       "How far from the average?"
     ],
     "manual": [
-      "Any, when external thresholds exist",
+      "Any distribution",
       "Is the value above or below a threshold?"
     ]
   },

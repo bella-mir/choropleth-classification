@@ -24,12 +24,12 @@ function applyRec() {
   S.method = r.m; S.k = r.k ?? 5; S.scheme = r.scheme ?? null;
 }
 // bump when files change, so browsers never show stale translations or data
-const VERSION = "20261206214000";
+const VERSION = "20261207-11";
 const EUROSTAT = (code) => `https://ec.europa.eu/eurostat/databrowser/view/${code}/default/table`;
 
 // ---------- state ----------
 const S = {
-  lang: "en", ind: "density", method: "equal", k: 5, sdStep: 1,
+  lang: "en", ind: "density", method: "equal", k: 5, sdStep: 0.5,
   country: null,
   cmp: null,    // method of the second map, null = no comparison
   scheme: null, // null = indicator default
@@ -117,7 +117,8 @@ function readHash() {
   else applyRec();
   if (METHODS.includes(p.get("cmp"))) S.cmp = p.get("cmp");
   const k = +p.get("k"); if (k >= 3 && k <= 9) S.k = k;
-  if (p.get("sd") === "0.5") S.sdStep = 0.5;
+  const sd = p.get("sd");
+  if (sd === "1" || sd === "0.5") S.sdStep = Number(sd);
   if (["seq", "div"].includes(p.get("scheme"))) S.scheme = p.get("scheme");
   for (const scheme of ["seq", "div"]) {
     const palette = p.get(`p${scheme}`);
@@ -482,7 +483,7 @@ function frameOf(svg, v) {
 function setupZoom(P) {
   const svg = P.svg;
   svg.addEventListener("wheel", (e) => {
-    // plain wheel scrolls the page; ctrl/⌘ + wheel or a trackpad pinch zooms
+    // Ctrl/⌘ + wheel or a trackpad pinch zooms the map.
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const f = frameOf(svg, view);
@@ -666,9 +667,11 @@ function renderControls(cur) {
 
 function limitsControl(cur) {
   const lim = cur.limits;
+  const value = lim.join(", ");
   const input = el("input", {
     type: "text", class: "limits", inputmode: "decimal", spellcheck: "false",
-    value: lim.map((x) => String(x)).join(", "), "aria-label": t("ui.limits"), title: t("ui.limitsHint"),
+    value, style: `--limits-size: ${Math.max(9, value.length + 1)}ch`,
+    "aria-label": t("ui.limits"), title: t("ui.limitsHint"),
   });
   const apply = () => {
     const vals = input.value.split(/[,;\s]+/).map((s) => s.replace("−", "-")).filter(Boolean).map(Number).filter(Number.isFinite);
@@ -682,7 +685,7 @@ function limitsControl(cur) {
   const warn = ignored.length
     ? el("span", { class: "limits-warn", text: t("ui.ignoredLimits", { min: num(min, dec(cur)), max: num(max, dec(cur)), list: ignored.map((x) => fmt(x, 6)).join(", ") }) })
     : null;
-  return el("div", { class: "limits-row" }, input, reset, warn);
+  return el("div", { class: "limits-control" }, el("div", { class: "limits-row" }, input, reset), warn);
 }
 
 // ---------- legends ----------
@@ -1089,6 +1092,28 @@ function update() {
   if (pinned) { pinned = null; hideTip(); }
 }
 
+function setupSidebarScroll(workspace, controls) {
+  const side = $(".side", workspace);
+  window.addEventListener("wheel", (event) => {
+    const { deltaMode, deltaX, deltaY } = event;
+    if (!event.cancelable || event.defaultPrevented || event.ctrlKey || event.metaKey ||
+        event.shiftKey || Math.abs(deltaY) <= Math.abs(deltaX)) return;
+    if (event.target.closest(".side, .country-options, select")) return;
+    if (workspace.getBoundingClientRect().top < controls.offsetHeight - 1 ||
+        getComputedStyle(side).overflowY !== "auto") return;
+
+    const remaining = deltaY > 0
+      ? side.scrollHeight - side.clientHeight - side.scrollTop
+      : side.scrollTop;
+    if (remaining <= 1) return;
+
+    event.preventDefault();
+    const unit = deltaMode === 1 ? parseFloat(getComputedStyle(side).lineHeight)
+      : deltaMode === 2 ? side.clientHeight : 1;
+    side.scrollTop += deltaY * unit;
+  }, { passive: false });
+}
+
 async function init() {
   readHash();
   const [geo, data] = await Promise.all([fetch(`data/geo.json?v=${VERSION}`).then((r) => r.json()), fetch(`data/indicators.json?v=${VERSION}`).then((r) => r.json()), loadLang(S.lang)]);
@@ -1098,8 +1123,33 @@ async function init() {
   renderStatic();
   update();
   if (S.country) focusCountry(S.country);
-PHONE.addEventListener("change", () => { closePaletteMenus(); update(); });
-  new ResizeObserver(updateScale).observe($(".maps"));
+  PHONE.addEventListener("change", () => { closePaletteMenus(); update(); });
+  const workspace = $("main.grid");
+  const controls = $(".controls");
+  setupSidebarScroll(workspace, controls);
+  const methodRefs = $("#method-sources");
+  const side = methodRefs.closest(".side");
+  methodRefs.addEventListener("toggle", () => {
+    if (!methodRefs.open || getComputedStyle(side).overflowY !== "auto") return;
+    const column = side.getBoundingClientRect();
+    const sources = methodRefs.getBoundingClientRect();
+    const reveal = Math.min(sources.bottom - column.bottom + 8, sources.top - column.top);
+    if (reveal > 0) side.scrollTop += Math.ceil(reveal);
+  });
+  const updateWorkspace = () => {
+    const top = workspace.offsetTop + parseFloat(getComputedStyle(workspace).paddingTop);
+    workspace.style.setProperty("--workspace-top", `${top}px`);
+  };
+  const headerSize = new ResizeObserver(updateWorkspace);
+  headerSize.observe($(".top"));
+  headerSize.observe(controls);
+  updateWorkspace();
+
+  const mapSize = new ResizeObserver(updateScale);
+  for (const P of panels) {
+    mapSize.observe(P.svg);
+    mapSize.observe($(".map-area", P.root));
+  }
   document.body.classList.add("ready");
 }
 init();
