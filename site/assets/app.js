@@ -24,7 +24,7 @@ function applyRec() {
   S.method = r.m; S.k = r.k ?? 5; S.scheme = r.scheme ?? null;
 }
 // bump when files change, so browsers never show stale translations or data
-const VERSION = "20261207-13";
+const VERSION = "20261208-2";
 const EUROSTAT = (code) => `https://ec.europa.eu/eurostat/databrowser/view/${code}/default/table`;
 
 // ---------- state ----------
@@ -667,16 +667,29 @@ function renderControls(cur) {
 
 function limitsControl(cur) {
   const lim = cur.limits;
-  const value = lim.join(", ");
+  const decimalComma = S.lang === "de" || S.lang === "ru";
+  const value = decimalComma ? lim.map((x) => String(x).replace(".", ",")).join("; ") : lim.join(", ");
   const input = el("input", {
-    type: "text", class: "limits", inputmode: "decimal", spellcheck: "false",
+    type: "text", class: "limits", spellcheck: "false",
     value, style: `--limits-size: ${Math.max(9, value.length + 1)}ch`,
     "aria-label": t("ui.limits"), title: t("ui.limitsHint"),
   });
   const apply = () => {
-    const vals = input.value.split(/[,;\s]+/).map((s) => s.replace("−", "-")).filter(Boolean).map(Number).filter(Number.isFinite);
-    if (vals.length) { S.manual[S.ind] = vals; update(); }
+    // In decimal-comma locales, a comma followed by a space is still accepted as a list separator.
+    const separators = decimalComma ? /[;\s]+|,(?=\s|$)/ : /[,;\s]+/;
+    const vals = input.value.split(separators).filter(Boolean).map((token) => {
+      const signed = token.replace("−", "-");
+      return Number(decimalComma ? signed.replace(",", ".") : signed);
+    });
+    if (!vals.length || !vals.every(Number.isFinite)) {
+      input.setCustomValidity(t("ui.limitsHint"));
+      input.reportValidity();
+      return;
+    }
+    S.manual[S.ind] = vals;
+    update();
   };
+  input.addEventListener("input", () => input.setCustomValidity(""));
   input.addEventListener("change", apply);
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") apply(); });
   const reset = el("button", { type: "button", class: "ghost", text: t("ui.reset"), onclick: () => { delete S.manual[S.ind]; update(); } });
@@ -762,9 +775,9 @@ function placeShared(two) {
   const controls = $(".controls");
   if (phone) $(".ch-ind").after(controls);
   else $("header.top").after(controls);
-  if (two) { $(".ch-ind").append(ind); $(".ch-stats").append(stats); }
-  else if (phone) { $(".ch-ind").append(ind); dist.append(stats); }
-  else { $("#legend-card").prepend(ind); dist.append(stats); }
+  if (two || phone) $(".ch-ind").append(ind);
+  else $("#legend-card").prepend(ind);
+  (two ? $(".ch-stats") : dist).append(stats, $("#gvf-note"));
   if (two) $(".panel-dist", panels[0].root).append(hist);
   else dist.insertBefore(hist, stats.parentNode === dist ? stats : null);
 }
@@ -986,7 +999,7 @@ function renderStats(cur) {
     item("ui.statSd", num(s.sd, dec(cur))),
     item("ui.statSkew", num(s.skew, 2)),
     // (in comparison this item is hidden: each map shows its own GVF in its head)
-    item("ui.statGvf", num(cur.gvf, 2), t("ui.gvfHint")));
+    item("ui.statGvf", num(cur.gvf, 2)));
 }
 const paras = (arr) => (Array.isArray(arr) ? arr : [arr]).map((p) => el("p", { text: p }));
 const list = (arr) => el("ul", {}, (Array.isArray(arr) ? arr : [arr]).map((p) => el("li", { text: p })));
