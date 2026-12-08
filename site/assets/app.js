@@ -1,4 +1,4 @@
-import * as C from "./classify.js?v=20261206214000";
+import * as C from "./classify.js?v=20261208";
 import { sequential, diverging, paletteIds } from "./colors.js?v=20261206214000";
 
 // ---------- configuration (not translated) ----------

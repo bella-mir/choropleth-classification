@@ -42,20 +42,22 @@ export function jenks(v, k) {
     // monotone split points: opt(j) <= opt(j+1); use that to prune
     let lo = c;
     for (let j = c + 1; j <= n; j++) {
-      let best = Infinity, arg = lo;
+      let best = Infinity, arg = -1;
       for (let i = lo; i < j; i++) {
+        if (v[i - 1] === v[i]) continue; // keep equal values in the same class
         const cost = prev[i] + ssd(i, j);
         if (cost < best) { best = cost; arg = i; }
       }
-      cur[j] = best; bk[j] = arg; lo = arg;
+      cur[j] = best; bk[j] = arg;
+      if (arg >= 0) lo = arg;
     }
     back.push(bk); prev = cur;
   }
-  const starts = [];
-  let j = n;
-  for (let c = k - 2; c >= 0; c--) { j = back[c][j]; starts.unshift(j); }
-  const limits = starts.map((s) => v[s - 1]);
-  return fromLimits(v, uniq(limits));
+  const ends = [n];
+  for (let c = k - 2; c >= 0; c--) ends.push(back[c][ends.at(-1)]);
+  const upper = ends.reverse().map((end) => v[end - 1]);
+  // The first class includes the minimum, even when it is also its upper bound.
+  return upper.map((hi, i) => ({ lo: i === 0 ? v[0] : upper[i - 1], hi }));
 }
 
 // Standard deviation classes centred on the mean.
